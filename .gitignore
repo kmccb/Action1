@@ -1,0 +1,26 @@
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# Local secrets and state — never commit
+.env
+.env.local
+infra/.env
+infra/caddy-data/
+infra/caddy-config/
+infra/rustdesk-data/
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Pinned RustDesk client binaries are fetched at setup time, not committed
+infra/rustdesk-dist/*
+!infra/rustdesk-dist/.gitkeep
+!infra/rustdesk-dist/README.md
+
+.DS_Store
+*.log
+coverage/
+.vite/

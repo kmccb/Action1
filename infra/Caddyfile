@@ -1,0 +1,35 @@
+# TLS, the PWA, and the installer endpoints download.
+#
+# Caddy gets a real certificate automatically, which matters more than usual here:
+# endpoints POST their session callback token to this host, and the provisioning
+# script does not disable certificate validation.
+
+{$A1M_HOSTNAME} {
+	encode zstd gzip
+
+	# The pinned RustDesk installer. Endpoints fetch this during provisioning, so
+	# it must be reachable from their network, not just from your phone.
+	handle /dist/* {
+		root * /srv
+		file_server browse
+	}
+
+	# Everything else is the API, which also serves the PWA.
+	handle {
+		reverse_proxy api:8787
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	log {
+		output file /data/access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm install --frozen-lockfile >/dev/null 2>&1 && pnpm --filter @a1m/shared build >/dev/null 2>&1 && echo 'A1 Mobile ready: pnpm -r test | pnpm dev:fake'"
+          }
+        ]
+      }
+    ]
+  }
+}

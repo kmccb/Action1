@@ -1,0 +1,93 @@
+# A1 Mobile — everything that runs on your NAS.
+#
+#   cp ../.env.example .env    # then fill it in (see ../docs/setup.md)
+#   docker compose up -d
+#
+# Four services:
+#   hbbs/hbbr  the RustDesk relay. Needs real port forwarding — see the note below.
+#   api        this project's API, which also serves the PWA
+#   caddy      TLS for the API and the pinned RustDesk installer
+#
+# Port forwarding on your router, to this host:
+#   443/tcp            -> caddy   (the app and the installer download)
+#   21115-21119/tcp    -> hbbs/hbbr
+#   21116/udp          -> hbbs    (ID registration; UDP, and not optional)
+#
+# The RustDesk ports cannot go through Cloudflare Tunnel or any HTTP proxy: hbbs
+# and hbbr speak their own TCP/UDP protocol, not HTTP. If you are behind CGNAT and
+# cannot forward them, leave A1M_RUSTDESK_RELAY_HOST pointing at RustDesk's public
+# relay instead and accept that the relay is shared infrastructure.
+
+name: a1-mobile
+
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:latest
+    container_name: a1m-hbbs
+    command: hbbs -r ${A1M_RUSTDESK_RELAY_HOST}:21117 -k _
+    volumes:
+      - rustdesk-data:/root
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      - hbbr
+
+  hbbr:
+    image: rustdesk/rustdesk-server:latest
+    container_name: a1m-hbbr
+    command: hbbr -k _
+    volumes:
+      - rustdesk-data:/root
+    network_mode: host
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    container_name: a1m-api
+    env_file: .env
+    environment:
+      # Inside the compose network the API binds all interfaces; Caddy is what is
+      # actually exposed.
+      HOST: 0.0.0.0
+      PORT: 8787
+      A1M_DATA_DIR: /data
+      A1M_SERVE_STATIC: 'true'
+      A1M_STATIC_DIR: /app/apps/mobile/dist
+    volumes:
+      - api-data:/data
+    expose:
+      - '8787'
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: a1m-caddy
+    depends_on:
+      - api
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The pinned RustDesk installer that endpoints download.
+      - ./rustdesk-dist:/srv/dist:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      # Used by the Caddyfile for the certificate and the site address.
+      A1M_HOSTNAME: ${A1M_HOSTNAME:?set A1M_HOSTNAME in infra/.env}
+    restart: unless-stopped
+
+volumes:
+  rustdesk-data:
+  api-data:
+  caddy-data:
+  caddy-config:

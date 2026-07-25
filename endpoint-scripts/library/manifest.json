@@ -1,0 +1,37 @@
+[
+  {
+    "id": "flush-dns",
+    "name": "Flush DNS cache",
+    "description": "Clears the resolver cache. First thing to try when a site resolves wrong.",
+    "destructive": false,
+    "file": "flush-dns.ps1"
+  },
+  {
+    "id": "restart-print-spooler",
+    "name": "Restart print spooler",
+    "description": "Clears stuck print jobs and restarts the spooler service.",
+    "destructive": false,
+    "file": "restart-print-spooler.ps1"
+  },
+  {
+    "id": "disk-space",
+    "name": "Report disk space",
+    "description": "Free and total space per fixed drive. Read-only.",
+    "destructive": false,
+    "file": "disk-space.ps1"
+  },
+  {
+    "id": "gpupdate",
+    "name": "Refresh group policy",
+    "description": "Runs gpupdate /force. Does not reboot.",
+    "destructive": false,
+    "file": "gpupdate.ps1"
+  },
+  {
+    "id": "restart-explorer",
+    "name": "Restart Explorer shell",
+    "description": "Restarts explorer.exe. The user's taskbar and open File Explorer windows will disappear briefly.",
+    "destructive": true,
+    "file": "restart-explorer.ps1"
+  }
+]
