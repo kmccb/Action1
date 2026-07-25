@@ -81,14 +81,20 @@ apps/mobile/         React + Vite PWA (installable, mobile-first)
 packages/shared/     zod schemas shared by both
 endpoint-scripts/    provision.ps1, cleanup.ps1, and the curated script library
 infra/               docker-compose, Caddyfile, Dockerfile
+scripts/preflight.sh checks every deployment prerequisite and says what to fix
 docs/setup.md        setup runbook
+docs/setup-synology.md      Synology-specific runbook (uses DSM's own TLS)
 docs/action1-api-notes.md   which Action1 paths are confirmed vs inferred
 ```
 
 ## Getting started
 
-Setup is in **[docs/setup.md](docs/setup.md)**. To try it with no Action1 tenant,
-no relay, and no Windows machine:
+Setup is in **[docs/setup.md](docs/setup.md)**, or
+**[docs/setup-synology.md](docs/setup-synology.md)** for a Synology NAS. Run
+`sh scripts/preflight.sh` at any point — it checks every prerequisite (DNS, ports,
+certificate, Action1 credentials, installer hash, relay key) and prints what to fix.
+
+To try it with no Action1 tenant, no relay, and no Windows machine:
 
 ```bash
 pnpm install

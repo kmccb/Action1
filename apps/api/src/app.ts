@@ -90,8 +90,35 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
   await app.register(endpointRoutes(ctx));
   await app.register(sessionRoutes(ctx));
 
+  // The pinned RustDesk installer, when no separate web server is fronting this
+  // deployment (Synology, where DSM already owns 80/443).
+  //
+  // Registered before the PWA's catch-all mount so /dist/* wins, and with
+  // decorateReply:false because only the first @fastify/static registration may
+  // decorate reply.sendFile.
+  //
+  // Deliberately unauthenticated: endpoints fetch it during provisioning, before
+  // any session exists to authenticate as. That is safe because it serves one
+  // public RustDesk build, and provision.ps1 verifies its SHA-256 before running
+  // the installer.
+  if (ctx.config.installerDir) {
+    const root = resolve(ctx.config.installerDir);
+    await app.register(import('@fastify/static'), {
+      root,
+      prefix: '/dist/',
+      decorateReply: false,
+      index: false,
+      // No directory listing: the endpoint asks for a known filename.
+      list: false,
+      dotfiles: 'deny',
+    });
+    ctx.logger.info({ root }, 'serving the RustDesk installer at /dist/');
+  }
+
   if (ctx.config.serveStatic) {
     const root = resolve(ctx.config.staticDir);
+    // This mount is the one that decorates reply.sendFile, so the SPA fallback in
+    // setNotFoundHandler resolves index.html against the PWA root.
     await app.register(import('@fastify/static'), { root, prefix: '/' });
     ctx.logger.info({ root }, 'serving the PWA from this process');
     // Long-cache hashed assets, never cache the shell.

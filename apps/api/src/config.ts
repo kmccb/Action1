@@ -25,6 +25,14 @@ const envSchema = z
     /** Serve the built PWA from this API process (single-container deploys). */
     A1M_SERVE_STATIC: boolish.default(false),
     A1M_STATIC_DIR: z.string().default('../mobile/dist'),
+    /**
+     * Directory served at /dist/, holding the pinned RustDesk installer.
+     *
+     * Set this when no separate web server is fronting the deployment — on
+     * Synology, DSM already owns ports 80/443, so Caddy is dropped and the API
+     * serves the installer itself. Leave unset to keep Caddy doing it.
+     */
+    A1M_INSTALLER_DIR: z.string().optional(),
 
     // --- Action1 -------------------------------------------------------------
     A1M_ACTION1_BASE_URL: z.string().url().default('https://app.action1.com/api/3.0'),
@@ -125,6 +133,7 @@ export interface Config {
   dataDir: string;
   serveStatic: boolean;
   staticDir: string;
+  installerDir: string | undefined;
   corsOrigins: string[];
   action1: {
     baseUrl: string;
@@ -180,6 +189,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     dataDir: env.A1M_DATA_DIR,
     serveStatic: env.A1M_SERVE_STATIC,
     staticDir: env.A1M_STATIC_DIR,
+    installerDir: env.A1M_INSTALLER_DIR,
     corsOrigins: env.A1M_CORS_ORIGINS.split(',')
       .map((s) => s.trim())
       .filter(Boolean),

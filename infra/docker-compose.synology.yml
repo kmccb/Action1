@@ -1,0 +1,84 @@
+# A1 Mobile on a Synology NAS (DSM 7.2+).
+#
+#   sudo docker compose -f infra/docker-compose.synology.yml up -d
+#
+# Differs from docker-compose.yml in one way: no Caddy.
+#
+# DSM already owns ports 80 and 443 for its login portal and Web Station, so Caddy
+# cannot bind them, and moving DSM off those ports is not worth doing to a NAS you
+# use for other things. DSM also already provides what Caddy was for — Let's
+# Encrypt certificates and a reverse proxy — so we use those instead, and the API
+# serves the pinned RustDesk installer itself.
+#
+# See docs/setup-synology.md. In short:
+#   Control Panel | Security | Certificate     -> Let's Encrypt cert for your host
+#   Control Panel | Login Portal | Advanced    -> Reverse Proxy, 443 -> localhost:8787
+#
+# Router port forwards to this NAS:
+#   443/tcp          the app, and endpoints downloading the installer
+#   80/tcp           certificate issuance and renewal only
+#   21115-21119/tcp  RustDesk relay
+#   21116/udp        RustDesk ID registration — UDP, and nothing works without it
+
+name: a1-mobile
+
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:latest
+    container_name: a1m-hbbs
+    command: hbbs -r ${A1M_RUSTDESK_RELAY_HOST}:21117 -k _
+    volumes:
+      - ./rustdesk-data:/root
+    # Host networking: the relay needs real UDP on 21116, which a bridged
+    # published port does not reliably give it.
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      - hbbr
+
+  hbbr:
+    image: rustdesk/rustdesk-server:latest
+    container_name: a1m-hbbr
+    command: hbbr -k _
+    volumes:
+      - ./rustdesk-data:/root
+    network_mode: host
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    image: a1-mobile-api
+    container_name: a1m-api
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      A1M_DATA_DIR: /data
+      A1M_SERVE_STATIC: 'true'
+      A1M_STATIC_DIR: /app/apps/mobile/dist
+      # Serve the pinned installer ourselves, since there is no Caddy here.
+      A1M_INSTALLER_DIR: /dist
+    ports:
+      # Bound to loopback deliberately: the only way in is DSM's reverse proxy,
+      # which terminates TLS. Nothing on the LAN can reach the API directly.
+      - '127.0.0.1:8787:8787'
+    volumes:
+      - ./api-data:/data
+      - ./rustdesk-dist:/dist:ro
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+# Bind mounts rather than named volumes: on DSM these land under the project
+# directory, where they are visible in File Station and picked up by Hyper Backup
+# without extra configuration.

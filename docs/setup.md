@@ -1,9 +1,16 @@
 # Setup
 
+> **On a Synology?** Use **[setup-synology.md](setup-synology.md)** instead. DSM
+> already owns ports 80 and 443, so the Caddy container in this guide cannot bind
+> them — that guide uses DSM's own certificate and reverse proxy instead.
+
 Start to finish, roughly an hour: half of it waiting on DNS and certificates.
 
 Do it in this order. Step 1 gates everything else, and step 6 is the one that
 proves the whole chain works before you rely on it.
+
+Whichever guide you follow, `sh scripts/preflight.sh` checks every prerequisite and
+prints what to fix. Run it after each stage.
 
 ---
 
